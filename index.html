@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Juego de la serpiente</title>
+	<style>
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #10251e; color: #eef8f0; font: 16px system-ui, sans-serif; }
+		main { width: min(100%, 440px); text-align: center; }
+		h1 { margin: 0 0 6px; color: #8beaab; }
+		#score { margin: 0 0 12px; font-size: 1.15rem; }
+		#board { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; width: 100%; aspect-ratio: 1; padding: 7px; background: #19382c; border: 1px solid #39634d; border-radius: 12px; }
+		.cell { background: #244535; border-radius: 2px; }
+		.snake { background: #65e28a; }
+		.head { background: #c0ffd0; }
+		.food { background: #ff6b6b; border-radius: 50%; }
+		button { margin-top: 14px; padding: 10px 24px; border: 0; border-radius: 8px; background: #8beaab; color: #10251e; font: inherit; font-weight: 700; cursor: pointer; }
+		#status { min-height: 1.5em; color: #c2d5c8; }
+		small { color: #9eb4a5; }
+	</style>
+</head>
+<body>
+	<main>
+		<h1>Serpiente</h1>
+		<p id="score">Puntos: 0</p>
+		<div id="board" role="img" aria-label="Tablero del juego"></div>
+		<button id="start" type="button">Empezar</button>
+		<p id="status" aria-live="polite">Usa las flechas o WASD para moverte.</p>
+		<small>Come la comida roja y evita chocar. Espacio para pausar.</small>
+	</main>
+	<script>
+		// Busca los elementos que vamos a usar.
+		const board = document.querySelector('#board');
+		const scoreText = document.querySelector('#score');
+		const statusText = document.querySelector('#status');
+		const startButton = document.querySelector('#start');
+		const size = 20;
+		const cells = [];
+
+		// Crea las casillas del tablero.
+		for (let i = 0; i < size * size; i++) {
+			const cell = document.createElement('div');
+			cell.className = 'cell';
+			board.appendChild(cell);
+			cells.push(cell);
+		}
+
+		let snake = [];
+		let food = {};
+		let direction = 'right';
+		let nextDirection = 'right';
+		let score = 0;
+		let timer;
+		let running = false;
+		let paused = false;
+
+		function draw() {
+			for (let i = 0; i < cells.length; i++) cells[i].className = 'cell';
+
+			for (let i = 0; i < snake.length; i++) {
+				const part = snake[i];
+				const cell = cells[part.y * size + part.x];
+				cell.classList.add('snake');
+				if (i === 0) cell.classList.add('head');
+			}
+
+			cells[food.y * size + food.x].classList.add('food');
+		}
+
+		function placeFood() {
+			let occupied;
+			do {
+				food = {
+					x: Math.floor(Math.random() * size),
+					y: Math.floor(Math.random() * size)
+				};
+				occupied = false;
+				for (let i = 0; i < snake.length; i++) {
+					if (snake[i].x === food.x && snake[i].y === food.y) occupied = true;
+				}
+			} while (occupied);
+		}
+
+		function startGame() {
+			clearInterval(timer);
+			snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+			direction = 'right';
+			nextDirection = 'right';
+			score = 0;
+			paused = false;
+			running = true;
+			scoreText.textContent = 'Puntos: 0';
+			statusText.textContent = '¡A jugar!';
+			startButton.textContent = 'Reiniciar';
+			placeFood();
+			draw();
+			timer = setInterval(moveSnake, 150);
+		}
+
+		function endGame() {
+			clearInterval(timer);
+			running = false;
+			statusText.textContent = '¡Fin del juego! Pulsa Jugar otra vez para reiniciar.';
+			startButton.textContent = 'Jugar otra vez';
+		}
+
+		function moveSnake() {
+			if (paused) return;
+			direction = nextDirection;
+
+			const head = { x: snake[0].x, y: snake[0].y };
+			if (direction === 'right') head.x++;
+			if (direction === 'left') head.x--;
+			if (direction === 'up') head.y--;
+			if (direction === 'down') head.y++;
+
+			if (head.x < 0 || head.x >= size || head.y < 0 || head.y >= size) {
+				endGame();
+				return;
+			}
+
+			for (let i = 0; i < snake.length; i++) {
+				if (head.x === snake[i].x && head.y === snake[i].y) {
+					endGame();
+					return;
+				}
+			}
+
+			snake.unshift(head);
+			if (head.x === food.x && head.y === food.y) {
+				score += 10;
+				scoreText.textContent = 'Puntos: ' + score;
+				placeFood();
+			} else {
+				snake.pop();
+			}
+			draw();
+		}
+
+		document.addEventListener('keydown', function(event) {
+			const key = event.key.toLowerCase();
+			if (!running) return;
+
+			if ((key === 'arrowup' || key === 'w') && direction !== 'down') nextDirection = 'up';
+			if ((key === 'arrowdown' || key === 's') && direction !== 'up') nextDirection = 'down';
+			if ((key === 'arrowleft' || key === 'a') && direction !== 'right') nextDirection = 'left';
+			if ((key === 'arrowright' || key === 'd') && direction !== 'left') nextDirection = 'right';
+
+			if (key.startsWith('arrow')) event.preventDefault();
+			if (event.code === 'Space') {
+				paused = !paused;
+				statusText.textContent = paused ? 'Pausa — pulsa Espacio para continuar.' : '¡A jugar!';
+			}
+		});
+
+		startButton.addEventListener('click', startGame);
+
+		// Muestra una serpiente y comida antes de empezar.
+		snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+		placeFood();
+		draw();
+	</script>
+</body>
+</html>
